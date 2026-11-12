@@ -1,0 +1,112 @@
+# myosotis
+
+*Myosotis* is the forget-me-not. Two command-line tools for keeping passwords neither lost nor all
+behind one secret:
+
+- **`myosotis-audit`** reads a model of your secrets (a JSON graph: stores, devices, memorized
+  secrets, papers, servers, and what unlocks what) and checks it from metadata only, never reading a
+  secret. It reports single points of failure, what is lost if you lose one device or one place,
+  stores that unlock each other in a cycle, stale backups, overdue recovery drills, and vault exports
+  left in clear.
+- **`myosotis-kit`** keeps a recovery kit: each memorized secret encrypted with [age](https://age-encryption.org)
+  to two or three independent hardware roots (YubiKeys through `age-plugin-yubikey`, a key derived
+  from a Ledger seed through the Ledger OpenPGP app and `age-plugin-openpgp-card`, or a passphrase
+  typed by a hardware password manager). It syncs the kit to a drive and to off-site servers.
+
+The idea behind both: brains and muscle memory have few slots and forget what is practiced rarely,
+so every memorized secret needs a second route rooted in hardware, and every route must be
+exercised (a drill) before it is trusted.
+
+## Install
+
+```bash
+uv tool install git+https://github.com/monperrus/myosotis
+# or, in a project: uv pip install git+https://github.com/monperrus/myosotis
+```
+
+Python 3.12 or newer; no dependency. `myosotis-kit` needs `age` and, for its routes,
+`age-plugin-yubikey` and `age-plugin-openpgp-card`; `sync` needs `rsync`.
+
+## myosotis-audit
+
+```bash
+myosotis-audit                  # silent and exit 0 when every check passes on verified evidence
+myosotis-audit --json           # the full report
+myosotis-audit --model my.json  # another model
+```
+
+Exit 1 on any failure, 3 when nothing fails but some verdict rests on unverified evidence.
+A minimal model:
+
+```json
+{
+  "memory_slots": 4,
+  "max_backup_age_days": 30,
+  "nodes": {
+    "master": {"kind": "memorized", "practice": "daily"},
+    "laptop": {"kind": "device", "location": "home"},
+    "token":  {"kind": "device", "location": "with-me"},
+    "vault":  {"kind": "store",
+               "access": [{"requires": ["laptop", "master"],
+                           "evidence": {"source": "daily use", "status": "verified", "date": "2026-11-01"}}],
+               "backups": [{"glob": "/media/me/backup/vault/*", "requires": ["token"]}]}
+  },
+  "drills": {"vault-restore": {"last": null, "every_days": 365, "how": "restore the vault from the drive"}}
+}
+```
+
+`examples/stores.json` is a small model with deliberate weaknesses: `myosotis-audit --model
+examples/stores.json` reports them (a store lost with one device or one site, no backup, a drill
+never done).
+
+Node kinds: `memorized`, `device`, `paper`, `store`, `derived`, `unknown`. An `access` path opens
+the live node; a `backups` entry decrypts a copy of it. Edges carry optional evidence; only verified
+edges give definite verdicts. `myosotis-audit --help` documents every check and field.
+
+## myosotis-kit
+
+```bash
+myosotis-kit add unix-password                # type it twice; it is encrypted to every configured route
+myosotis-kit verify unix-password --route yubikey   # decrypt, type it, prints match / MISMATCH (a drill)
+myosotis-kit show unix-password --route card        # actual recovery
+myosotis-kit list                             # which copies exist where
+myosotis-kit sync                             # copy to the drive (if mounted) and every remote
+```
+
+Plaintexts are padded, so file sizes do not reveal secret lengths. Secrets never pass through argv,
+the environment or disk in clear. `myosotis-kit --help` lists every command.
+
+## Configuration
+
+`~/.config/myosotis/config.toml` (or `$MYOSOTIS_CONFIG`); environment variables override it,
+relative paths are relative to the file:
+
+```toml
+[audit]
+model = "stores.json"
+cache = "~/.local/state/myosotis/newest.json"
+
+[kit]
+dir = "~/.local/share/myosotis/kit"
+recipients = "~/.config/myosotis/age-recipients"     # age-plugin-yubikey recipients
+identity = "~/.config/myosotis/age-identity"         # their identity stubs
+card_recipients = "card-recipients.txt"              # OpenPGP card (e.g. Ledger) recipient
+drive_mount = "/media/me/backup"
+drive_dir = "/media/me/backup/recovery-kit"
+remotes = {offsite1 = "server1:recovery-kit/", offsite2 = "server2:recovery-kit/"}
+model = "stores.json"                                # names the YubiKeys in prompts
+repo = "~/notes/passwords"                           # a git repository bundled with the kit
+```
+
+Without configuration, nothing leaves the machine: no drive, no remote, no bundle.
+
+## Development
+
+```bash
+uv venv && uv pip install -e . pytest pytest-cov mypy ruff
+.venv/bin/pytest && .venv/bin/mypy myosotis && .venv/bin/ruff check .
+```
+
+## License
+
+MIT

@@ -1,0 +1,32 @@
+{
+ "memory_slots": 4,
+ "max_backup_age_days": 30,
+ "max_compromise_stores": 2,
+ "backup_root": "/media/alice/backup",
+ "sites": {"home": {}, "with-me": {"also_at": ["home"]}, "office": {}},
+ "drills": {
+  "kit-yubikey": {"last": "2026-10-01", "every_days": 365, "how": "myosotis-kit verify unix-password --route yubikey"},
+  "drive-restore": {"last": null, "every_days": 365, "how": "open the backup drive and restore one file of each store"}
+ },
+ "recovery_kit": {
+  "copies": [{"dir": "~/.local/share/myosotis/kit", "requires": ["laptop"]},
+             {"dir": "{backup_root}/recovery-kit", "requires": ["backup-drive"]}],
+  "routes": {"yubikey": ["yubikey-key", "yubikey-pin"]},
+  "secrets": ["unix-password"]
+ },
+ "nodes": {
+  "unix-password": {"kind": "memorized", "practice": "daily"},
+  "yubikey-pin": {"kind": "memorized", "practice": "weekly"},
+  "laptop": {"kind": "device", "location": "with-me"},
+  "yubikey": {"kind": "device", "location": "with-me"},
+  "yubikey-spare": {"kind": "device", "location": "office"},
+  "drive": {"kind": "device", "location": "home"},
+  "yubikey-key": {"kind": "derived", "access": [["yubikey"], ["yubikey-spare"]]},
+  "backup-drive": {"kind": "derived", "access": [["drive", "yubikey-key"]]},
+  "session": {"kind": "derived", "access": [{"requires": ["laptop", "unix-password"],
+              "evidence": {"source": "daily login", "status": "verified", "date": "2026-11-01"}}]},
+  "vault": {"kind": "store", "count": 120,
+            "access": [{"requires": ["session"], "evidence": {"source": "daily use", "status": "verified", "date": "2026-11-01"}}],
+            "backups": [{"glob": "{backup_root}/vault/*/vault.json.age", "requires": ["backup-drive", "yubikey-key"]}]}
+ }
+}

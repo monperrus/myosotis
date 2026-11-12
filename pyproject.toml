@@ -1,0 +1,25 @@
+[project]
+name = "myosotis"
+version = "0.1.0"
+description = "Never lose a password, never let one secret open them all: audit a model of your secrets, keep a hardware-rooted recovery kit"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = []
+
+[project.scripts]
+myosotis-audit = "myosotis._audit:main"
+myosotis-kit = "myosotis._recovery_kit:main"
+
+[dependency-groups]
+dev = ["pytest", "pytest-cov", "mypy", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 120
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

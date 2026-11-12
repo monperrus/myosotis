@@ -1,0 +1,13 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get install -y age
+      - run: uv venv --python 3.14 && uv pip install -e . pytest pytest-cov mypy ruff
+      - run: .venv/bin/ruff check .
+      - run: .venv/bin/mypy myosotis
+      - run: .venv/bin/pytest --cov=myosotis
