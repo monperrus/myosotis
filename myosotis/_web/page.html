@@ -21,10 +21,18 @@ anywhere, and closing the tab forgets it all.</p>
 <p class="note" id="source-status"></p>
 </section>
 
+<p class="note" id="device-status" role="status"></p>
+
 <section id="unlock">
 <h2>Unlock</h2>
+<div class="route" id="card-route" hidden>
+<p>The Ledger decrypts each file itself (its OpenPGP app, in Chrome or Chromium): approve "Decrypt?" on
+the Ledger for every entry read. No key that opens the kit ever reaches this page.</p>
+<button id="unlock-card">Unlock with the Ledger (key on the device)</button>
+<p class="note" id="card-note"></p>
+</div>
 <div class="route">
-<label for="passphrase">Kit passphrase, typed by the Ledger (<span id="ledger-entry">its password app</span>)</label>
+<label for="passphrase">Or the kit passphrase, typed by the Ledger (<span id="ledger-entry">its password app</span>)</label>
 <div class="row">
 <input type="password" id="passphrase" autocomplete="off" spellcheck="false">
 <button id="unlock-ledger">Unlock with the Ledger</button>

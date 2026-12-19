@@ -1,1 +1,1 @@
-{"name":"typage-bundle","private":true,"dependencies":{"age-encryption":"0.3.1"},"devDependencies":{"esbuild":"0.25.0"}}
+{"name":"typage-bundle","private":true,"dependencies":{"@noble/ciphers":"2.5.0","@noble/hashes":"2.5.1","@scure/base":"2.5.1","age-encryption":"0.3.1"},"devDependencies":{"esbuild":"0.25.0"}}

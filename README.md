@@ -98,10 +98,17 @@ Natural use counts as practice: a slot that is neither tested nor used within it
 ## The browser page
 
 `myosotis-kit web DIR` writes a recovery page that needs nothing installed: `DIR/index.html` and the
-kit files it reads in `DIR/kit/`. Serve DIR from a web server or open it from a disk. In the page the
-kit passphrase, typed by the hardware password manager (the Ledger), opens the scrypt
-`<name>.ledger.age` files; you then test every brain slot (its uses and cue shown, the answer compared,
-never shown; the page then prints a line for `myosotis-slots record`) or show one entry.
+kit files it reads in `DIR/kit/`. Serve DIR from a web server or open it from a disk. You unlock the
+kit, then test every brain slot (its uses and cue shown, the answer compared, never shown; the page then
+prints a line for `myosotis-slots record`) or show one entry. Two ways to unlock:
+
+- **Ledger, key on the device** (Chrome, Chromium: WebHID): the page talks to the Ledger's OpenPGP app
+  and opens the `<name>.card.age` files. The X25519 key exchange of each file happens on the Ledger
+  ("Decrypt?" approved on its screen, after "Confirm PIN" in the app's "Confirm only" PIN mode), so the
+  page never holds a key that opens another file. It checks the Ledger's key against `card_recipients`
+  and never sends the app's default PIN when fewer than two tries are left.
+- **Passphrase** (any browser): the kit passphrase, typed by the hardware password manager, opens the
+  scrypt `<name>.ledger.age` files.
 
 ```bash
 myosotis-kit web site/              # then serve site/, e.g. rsync it to your web server
@@ -111,7 +118,8 @@ The age implementation is [typage](https://github.com/FiloSottile/typage), vendo
 (`myosotis/_web/age.bundle.js`, rebuilt by `webbuild/build.sh`, its hash checked by a test) and inlined
 with the app; the page's Content-Security-Policy allows those two scripts by hash and no request but to
 its own origin. The page holds slot and entry names and where each slot is typed; no cue and no secret.
-Unlike the native routes, the page holds a key in its memory (the passphrase), never a device's own key.
+With the passphrase the page holds a key that opens every passphrase file; with the Ledger it holds
+only each file's own key.
 
 There is no YubiKey route in the page. A WebAuthn PRF route (the YubiKey's FIDO2 PIN and a touch
 unwrapping a browser key) was built and removed: enrolment per domain, a wrapped key file and its lines
