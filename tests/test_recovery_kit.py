@@ -173,6 +173,31 @@ def test_only_plugged_in_yubikey_stubs_are_used(tmp_path: Path, monkeypatch: pyt
         rk.yubikey_identity()
 
 
+def test_the_pin_cue_is_shown_before_a_yubikey_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    from myosotis import _recovery_kit as rk
+    ident = tmp_path / "identity"
+    ident.write_text(STUBS)
+    cues = tmp_path / "cues.txt"
+    cues.write_text("other: no\ntoken-pin: Lighthouse\n")
+    monkeypatch.setattr(rk, "IDENTITY", ident)
+    monkeypatch.setattr(rk, "MODEL", tmp_path / "none.json")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.delenv("PIN_CUE_SHOWN", raising=False)
+    monkeypatch.setattr(rk, "connected_serials", lambda: ["222"])
+    monkeypatch.setattr(rk, "CUES", cues)
+    monkeypatch.setattr(rk, "PIN_CUE", "token-pin")
+    rk.yubikey_identity()
+    assert "PIN cue: Lighthouse" in capsys.readouterr().err
+    assert os.environ["PIN_CUE_SHOWN"] == "1"
+    link = tmp_path / "link.txt"
+    link.symlink_to(cues)
+    monkeypatch.setattr(rk, "CUES", link)
+    assert rk.pin_cue() is None
+    monkeypatch.setattr(rk, "PIN_CUE", "")
+    assert rk.pin_cue() is None
+
+
 def test_hints_are_in_the_kit_and_need_a_route(env: dict[str, str]) -> None:
     rc, _ = converse(["hint", "pin-1", "--route", "yubikey"], env,
                      [("hint for pin-1", "Word"), ("Enter passphrase", PASS), ("Confirm passphrase", PASS)])

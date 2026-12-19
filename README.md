@@ -114,6 +114,8 @@ drive_mount = "/media/me/backup"
 drive_dir = "/media/me/backup/recovery-kit"
 remotes = {offsite1 = "server1:recovery-kit/", offsite2 = "server2:recovery-kit/"}
 model = "stores.json"                                # names the YubiKeys in prompts
+cues = "~/.config/pin-cues.txt"                     # `name: cue` lines (myosotis-slots cues), 0600
+pin_cue = "yubikey-pin"                              # the line shown before a YubiKey PIN prompt
 repo = "~/notes/passwords"                           # a git repository bundled with the kit
 ```
 

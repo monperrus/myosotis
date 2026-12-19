@@ -351,6 +351,27 @@ def connected_serials() -> list[str] | None:
     return out.stdout.split() if out.returncode == 0 else None
 
 
+CUES = optional("cues", "RECOVERY_KIT_CUES")
+PIN_CUE = str(_config.value("kit", "pin_cue", "RECOVERY_KIT_PIN_CUE", "") or "")
+
+
+def pin_cue() -> str | None:
+    """The cue of the YubiKey PIN: the `pin_cue` line of the cue file (`name: cue` lines, e.g. from
+    `myosotis-slots cues`), shown before age asks the PIN. None when not configured or not found."""
+    if not (CUES and PIN_CUE):
+        return None
+    try:
+        fd = os.open(CUES, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+    with os.fdopen(fd) as f:
+        for line in f:
+            name, sep, cue = line.partition(":")
+            if sep and name.strip() == PIN_CUE:
+                return cue.strip()
+    return None
+
+
 def yubikey_identity() -> Path:
     """An identity file holding only the stubs of the plugged-in YubiKeys, so age-plugin-yubikey never
     asks for a key that is not there; the operator is told which key is used, by its name."""
@@ -367,6 +388,9 @@ def yubikey_identity() -> Path:
         raise SystemExit(f"error: no enrolled YubiKey is plugged in; plug one of: {wanted}")
     for s, _ in usable:
         print(f"using {names.get(s, 'the plugged-in YubiKey')}: its PIN, then touch it", file=sys.stderr)
+    if cue := pin_cue():
+        print(f"   PIN cue: {cue}", file=sys.stderr)
+        os.environ["PIN_CUE_SHOWN"] = "1"  # a wrapper around age need not show it again
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
     fd, path = tempfile.mkstemp(prefix="recovery-kit-identity-", dir=runtime)
     with os.fdopen(fd, "w") as f:
