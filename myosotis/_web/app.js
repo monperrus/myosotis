@@ -37,6 +37,9 @@
     return new Uint8Array(await f.arrayBuffer());
   }
 
+  // A WebAuthn RP ID covers its own host and its subdomains (rp_id example.org: www.example.org too).
+  const onRp = (rpId) => !!rpId && served && window.isSecureContext
+    && (location.hostname === rpId || location.hostname.endsWith("." + rpId));
   const has = (name, route) => (config.entries[name] || []).includes(route);
 
   async function read(name) {
@@ -216,7 +219,7 @@
     const out = $("enrol-out");
     out.hidden = false;
     if (!/^[a-z0-9][a-z0-9-]*$/.test(label)) return (out.textContent = "A name is lowercase letters, digits and dashes.");
-    if (!config.rpId || location.hostname !== config.rpId) {
+    if (!onRp(config.rpId)) {
       return (out.textContent = `Enrolment works only on the page served from ${config.rpId || "(no rp_id set)"}.`);
     }
     let browserKey, recipient;
@@ -260,7 +263,7 @@
     const b = document.createElement("button");
     b.textContent = `Unlock with the YubiKey "${key.label}"`;
     b.dataset.label = key.label;
-    b.disabled = !(served && window.isSecureContext && location.hostname === key.rpId);
+    b.disabled = !onRp(key.rpId);
     if (b.disabled) b.title = `works only on the page served from ${key.rpId}`;
     b.addEventListener("click", () => unlockYubiKey(key));
     keys.append(b);
