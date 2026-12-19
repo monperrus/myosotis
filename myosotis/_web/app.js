@@ -216,10 +216,12 @@
   }
 
   async function enrol() {
-    const label = $("enrol-label").value.trim();
+    // "With me" and "with_me" become "with-me": the label names a kit file, browser-key.passkey-<label>.age
+    const label = $("enrol-label").value.trim().toLowerCase().replace(/[\s_]+/g, "-");
+    $("enrol-label").value = label;
     const out = $("enrol-out");
     out.hidden = false;
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(label)) return (out.textContent = "A name is lowercase letters, digits and dashes.");
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(label)) return (out.textContent = `"${label}": a name is lowercase letters, digits and dashes, e.g. with-me.`);
     if (!onRp(config.rpId)) {
       return (out.textContent = `Enrolment works only on the page served from ${config.rpId || "(no rp_id set)"}.`);
     }

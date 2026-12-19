@@ -200,7 +200,7 @@ def test_ledger_and_yubikey_routes_end_to_end(chrome: Any, kitdir: Path, server:
 
     # a second key on the same domain wraps the same browser key: no new recipient
     page.click("#enrol summary")
-    page.fill("#enrol-label", "second")
+    page.fill("#enrol-label", "Second ")  # normalised to "second"
     with page.expect_download() as dl2:
         page.click("#enrol-start")
     page.wait_for_function("document.getElementById('enrol-out').textContent.startsWith('Done')")
