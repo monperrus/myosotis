@@ -76,6 +76,24 @@ myosotis-kit sync                             # copy to the drive (if mounted) a
 Plaintexts are padded, so file sizes do not reveal secret lengths. Secrets never pass through argv,
 the environment or disk in clear. `myosotis-kit --help` lists every command.
 
+## myosotis-slots
+
+A brain slot is one memorized value: the `memorized` nodes of the model. A node with the same value
+as another says `"slot": "<that node>"` (one slot, several uses). Optional per slot: `uses` (where it
+is typed), `kit` (its kit entry, default the node's name), `rehearsal` (a shell command printing the
+time of its last natural use, e.g. the last boot for a boot-loader password), `practice`.
+
+```bash
+myosotis-slots test                 # one kit passphrase, then every slot: uses + cue shown, typed, compared
+myosotis-slots test boot-password   # one slot
+myosotis-slots status               # per slot: last test, last natural use; exit 1 when one is fading
+myosotis-slots cues                 # `name: cue` per slot and alias, to fill a local cue file
+```
+
+Results (name, match or mismatch, date; never a value) go to `~/.local/state/myosotis/slots.json`.
+Natural use counts as practice: a slot that is neither tested nor used within its window
+(daily 3 days, weekly 10, monthly 35) is fading.
+
 ## Configuration
 
 `~/.config/myosotis/config.toml` (or `$MYOSOTIS_CONFIG`); environment variables override it,

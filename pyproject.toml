@@ -10,6 +10,7 @@ dependencies = []
 [project.scripts]
 myosotis-audit = "myosotis._audit:main"
 myosotis-kit = "myosotis._recovery_kit:main"
+myosotis-slots = "myosotis._slots:main"
 
 [dependency-groups]
 dev = ["pytest", "pytest-cov", "mypy", "ruff"]
