@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="referrer" content="no-referrer">
+<title>myosotis: recovery kit</title>
+<style>{{STYLE}}</style>
+</head>
+<body>
+<main>
+<h1>Recovery kit</h1>
+<p class="lead">Everything happens in this page: the kit files are decrypted in memory, nothing is sent
+anywhere, and closing the tab forgets it all.</p>
+
+<section id="source" hidden>
+<h2>Kit files</h2>
+<p>This page was opened from a disk: choose the folder that holds it (its <code>kit</code> folder is read).</p>
+<input type="file" id="folder" webkitdirectory multiple>
+<p class="note" id="source-status"></p>
+</section>
+
+<section id="unlock">
+<h2>Unlock</h2>
+<div class="route">
+<label for="passphrase">Kit passphrase, typed by the Ledger (<span id="ledger-entry">its password app</span>)</label>
+<div class="row">
+<input type="password" id="passphrase" autocomplete="off" spellcheck="false">
+<button id="unlock-ledger">Unlock with the Ledger</button>
+</div>
+</div>
+<div class="route" id="yubikeys"></div>
+<p class="note" id="unlock-status" role="status"></p>
+</section>
+
+<section id="work" hidden>
+<p class="unlocked">Unlocked with <strong id="route-name"></strong>. <button id="lock" class="quiet">Lock</button></p>
+
+<h2>Brain slots</h2>
+<p>Each slot is asked with where it is typed and its cue; the answer is compared with the kit, never shown.</p>
+<button id="test-start">Test every slot</button>
+<div id="slots"></div>
+<div id="result" hidden>
+<p>Result (no value in it). To record it on your computer: <code>myosotis-slots record</code>, then paste:</p>
+<textarea id="result-line" readonly rows="3"></textarea>
+</div>
+
+<h2>Recover an entry</h2>
+<div class="row">
+<select id="entry"></select>
+<button id="reveal">Show</button>
+</div>
+<div id="revealed" hidden>
+<code id="secret"></code>
+<button id="hide" class="quiet">Hide</button>
+</div>
+</section>
+
+<details id="enrol">
+<summary>Enrol a YubiKey for this page</summary>
+<p>Creates a WebAuthn credential on the YubiKey (its FIDO2 PIN and a touch), then wraps the page's
+browser key under it. Needs this page served from <code id="rp-id"></code>.</p>
+<div class="row">
+<label for="enrol-label">Name of the key</label>
+<input id="enrol-label" placeholder="with-me" pattern="[a-z0-9][a-z0-9-]*">
+<button id="enrol-start">Enrol</button>
+</div>
+<pre id="enrol-out" hidden></pre>
+</details>
+</main>
+<script type="application/json" id="config">{{CONFIG}}</script>
+<script>{{AGE}}</script>
+<script>{{APP}}</script>
+</body>
+</html>

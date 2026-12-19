@@ -3,6 +3,7 @@
     myosotis-slots status [--json]            per slot: where it is typed, last test, last natural use
     myosotis-slots test [NAME ...]            ask every slot (its cue shown), compare with the kit
     myosotis-slots cues                       print `name: cue` per slot, to fill a local cue file
+    myosotis-slots record                     read a result line of the browser page (myosotis-kit web) on stdin
 
 A brain slot is a `memorized` node of the model. A node whose value is another node's says
 `"slot": "<that node>"`: one slot, several uses. Per slot the model may give
@@ -18,6 +19,10 @@ held in memory while age decrypts each file under a pseudo-terminal; other route
 Then for each slot it shows the uses and the cue, asks the secret without echo and compares it in
 constant time. Results (name, match or mismatch, date; never a value) go to
 ~/.local/state/myosotis/slots.json. Exit codes: 0 all match, 1 a mismatch or an error.
+
+`record` takes the line the browser page prints after a test (`myosotis-slots-result 1 DAY ROUTE
+name=match ...`, no value in it) and records it like `test` does; it refuses a slot the model does
+not have and a day in the future.
 
 `status` exits 1 when a slot was neither tested nor naturally used within its practice window.
 """
@@ -216,6 +221,41 @@ def cmd_cues(model: dict[str, Any], route: str) -> int:
     return 0
 
 
+RESULT_MAGIC = "myosotis-slots-result"
+
+
+def parse_result(line: str, known: set[str], today: str) -> tuple[str, dict[str, str]]:
+    """(day, {slot: match|mismatch}) from a browser page result line."""
+    parts = line.split()
+    if len(parts) < 4 or parts[0] != RESULT_MAGIC or parts[1] != "1":
+        raise SystemExit(f"error: not a result line (it starts with '{RESULT_MAGIC} 1')")
+    day = parts[2]
+    try:
+        dt.date.fromisoformat(day)
+    except ValueError:
+        raise SystemExit(f"error: bad day {day!r}") from None
+    if day > today:
+        raise SystemExit(f"error: {day} is in the future")
+    results: dict[str, str] = {}
+    for pair in parts[4:]:
+        name, _, result = pair.partition("=")
+        if name not in known:
+            raise SystemExit(f"error: not a slot: {name}")
+        if result not in ("match", "mismatch"):
+            raise SystemExit(f"error: {name}: result is match or mismatch, not {result!r}")
+        results[name] = result
+    if not results:
+        raise SystemExit("error: the line has no slot result")
+    return day, results
+
+
+def cmd_record(model: dict[str, Any], line: str, today: str) -> int:
+    day, results = parse_result(line, set(slots(model)), today)
+    record(results, day)
+    bad = [k for k, r in results.items() if r != "match"]
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="myosotis-slots", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -227,12 +267,15 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--route", choices=kit.ROUTES, default="ledger")
     c = sub.add_parser("cues")
     c.add_argument("--route", choices=kit.ROUTES, default="ledger")
+    sub.add_parser("record", help="record a browser page result line read from stdin")
     a = ap.parse_args(argv)
     model = load_model()
     if a.cmd == "status":
         return cmd_status(model, a.json, dt.datetime.now())
     if a.cmd == "test":
         return cmd_test(model, a.route, a.names, dt.date.today().isoformat())
+    if a.cmd == "record":
+        return cmd_record(model, sys.stdin.readline(), dt.date.today().isoformat())
     return cmd_cues(model, a.route)
 
 

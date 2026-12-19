@@ -115,3 +115,20 @@ def test_cli_status_runs(model_env: dict[str, str]) -> None:
     out = subprocess.run([sys.executable, *SLOTS, "status", "--json"], env=model_env, capture_output=True,
                          text=True, check=False)
     assert out.returncode == 1 and json.loads(out.stdout)["card-pin"]["uses"] == ["bank card", "hardware token", "token-pin"]
+
+
+def test_record_takes_a_browser_result_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_slots, "STATE", tmp_path / "slots.json")
+    model = {"nodes": {"card-pin": {"kind": "memorized"}, "token-pin": {"kind": "memorized"}}}
+    line = "myosotis-slots-result 1 2026-12-18 browser:with-me card-pin=match token-pin=mismatch\n"
+    assert _slots.cmd_record(model, line, "2026-12-19") == 1
+    assert json.loads((tmp_path / "slots.json").read_text()) == {
+        "card-pin": {"date": "2026-12-18", "result": "match"},
+        "token-pin": {"date": "2026-12-18", "result": "mismatch"}}
+    for bad, why in [("hello", "not a result line"),
+                     ("myosotis-slots-result 1 2027-01-01 ledger card-pin=match", "in the future"),
+                     ("myosotis-slots-result 1 2026-12-18 ledger door=match", "not a slot"),
+                     ("myosotis-slots-result 1 2026-12-18 ledger card-pin=maybe", "match or mismatch"),
+                     ("myosotis-slots-result 1 2026-12-18 ledger", "no slot result")]:
+        with pytest.raises(SystemExit, match=why):
+            _slots.cmd_record(model, bad, "2026-12-19")

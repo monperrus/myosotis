@@ -88,11 +88,40 @@ myosotis-slots test                 # one kit passphrase, then every slot: uses 
 myosotis-slots test boot-password   # one slot
 myosotis-slots status               # per slot: last test, last natural use; exit 1 when one is fading
 myosotis-slots cues                 # `name: cue` per slot and alias, to fill a local cue file
+myosotis-slots record < line.txt    # a result line from the browser page
 ```
 
 Results (name, match or mismatch, date; never a value) go to `~/.local/state/myosotis/slots.json`.
 Natural use counts as practice: a slot that is neither tested nor used within its window
 (daily 3 days, weekly 10, monthly 35) is fading.
+
+## The browser page
+
+`myosotis-kit web DIR` writes a recovery page that needs nothing installed: `DIR/index.html` and the
+kit files it reads in `DIR/kit/`. Serve DIR from a domain you own (setting `rp_id`) or open it from a
+disk. In the page you unlock the kit, test every brain slot (its uses and cue shown, the answer compared,
+never shown; the page then prints a line for `myosotis-slots record`) or show one entry.
+
+- **Ledger:** the kit passphrase, typed by the hardware password manager, opens the scrypt
+  `<name>.ledger.age` files. Works from a disk too.
+- **YubiKey:** WebAuthn PRF. The page makes one browser key (X25519), wraps it under each enrolled
+  YubiKey (`browser-key.passkey-<label>.age`, FIDO2 PIN and a touch) and shows its recipient; the kit
+  then encrypts every entry to it natively (`<name>.browser.age`, `myosotis-kit add-browser-route`), so
+  one touch opens them all. Needs the page served from `rp_id`: a passkey belongs to one domain.
+
+```bash
+myosotis-kit web site/              # then serve site/ from rp_id, e.g. rsync it to your web server
+# in the page: "Enrol a YubiKey", then put the downloaded file in the kit and the two lines it shows in
+# browser_keys and browser_recipients
+myosotis-kit add-browser-route && myosotis-kit web site/
+```
+
+The age implementation is [typage](https://github.com/FiloSottile/typage), vendored as one file
+(`myosotis/_web/age.bundle.js`, rebuilt by `webbuild/build.sh`, its hash checked by a test) and inlined
+with the app; the page's Content-Security-Policy allows those two scripts by hash and no request but to
+its own origin. The page holds slot and entry names and where each slot is typed; no cue and no secret.
+Unlike the native routes, both browser routes put a key in the page's memory (the passphrase, or the
+PRF-derived key and the browser key), never a device's own key.
 
 ## Configuration
 
@@ -109,6 +138,9 @@ dir = "~/.local/share/myosotis/kit"
 recipients = "~/.config/myosotis/age-recipients"     # age-plugin-yubikey recipients
 identity = "~/.config/myosotis/age-identity"         # their identity stubs
 card_recipients = "card-recipients.txt"              # OpenPGP card (e.g. Ledger) recipient
+browser_recipients = "browser-recipients.txt"        # the browser key's recipient (from the page)
+browser_keys = "browser-keys.txt"                    # `label identity` per YubiKey enrolled in the page
+rp_id = "example.org"                                # the domain the browser page is served from
 passphrase_entry = "kit"                             # the password manager entry that types the passphrase
 drive_mount = "/media/me/backup"
 drive_dir = "/media/me/backup/recovery-kit"
@@ -124,7 +156,7 @@ Without configuration, nothing leaves the machine: no drive, no remote, no bundl
 ## Development
 
 ```bash
-uv venv && uv pip install -e . pytest pytest-cov mypy ruff
+uv venv && uv pip install -e . pytest pytest-cov mypy ruff playwright   # the page's test drives Google Chrome
 .venv/bin/pytest && .venv/bin/mypy myosotis && .venv/bin/ruff check .
 ```
 
