@@ -98,7 +98,8 @@
       const browserKey = unpad(await d.decrypt(await load(`browser-key.passkey-${key.label}.age`)));
       const kit = new age.Decrypter();
       kit.addIdentity(browserKey);
-      setUnlocked({ route: "browser", label: key.label, decrypter: kit, browserKey }, `the YubiKey "${key.label}"`);
+      setUnlocked({ route: "browser", label: key.label, rpId: key.rpId, decrypter: kit, browserKey },
+        `the YubiKey "${key.label}"`);
     } catch (e) {
       say("unlock-status", `Not unlocked: ${e.message}`);
     }
@@ -222,13 +223,16 @@
     if (!onRp(config.rpId)) {
       return (out.textContent = `Enrolment works only on the page served from ${config.rpId || "(no rp_id set)"}.`);
     }
-    let browserKey, recipient;
-    if (config.browserRecipient) {
-      if (!unlocked || unlocked.route !== "browser") {
-        return (out.textContent = "A browser key exists: unlock with an enrolled YubiKey first, then enrol the new one.");
+    // One browser key per domain: a passkey works only on its own RP ID, so a key enrolled elsewhere
+    // cannot unwrap this domain's browser key. The first enrolment here makes a new one.
+    const here = config.passkeys.filter((k) => k.rpId === config.rpId);
+    let browserKey, recipient = null;
+    if (here.length) {
+      if (!unlocked || unlocked.route !== "browser" || unlocked.rpId !== config.rpId) {
+        return (out.textContent = `A browser key exists for ${config.rpId}: unlock with one of its YubiKeys `
+          + `(${here.map((k) => k.label).join(", ")}) first, then enrol the new one.`);
       }
       browserKey = unlocked.browserKey;
-      recipient = config.browserRecipient;
     } else {
       browserKey = await age.generateX25519Identity();
       recipient = await age.identityToRecipient(browserKey);
@@ -244,9 +248,10 @@
       download(file, await e.encrypt(browserKey));
       out.textContent = [
         `Done. Downloaded ${file}: move it into the kit folder.`,
-        `Add to the browser keys file:`, `${label} ${identity}`,
-        ...(config.browserRecipient ? [] : [`Put in the browser recipients file:`, recipient]),
-        `Then: myosotis-kit add-browser-route, myosotis-kit web, myosotis-kit sync.`,
+        `Add to the browser keys file:`, `${label} ${config.rpId} ${identity}`,
+        ...(recipient ? [`Add to the browser recipients file (the browser key of ${config.rpId}):`, recipient,
+          `Then: myosotis-kit add-browser-route --all (every entry, for the new recipient), myosotis-kit web.`]
+          : [`Then: myosotis-kit web.`]),
       ].join("\n");
     } catch (e) {
       out.textContent = `Not enrolled: ${e.message}`;

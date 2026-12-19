@@ -8,7 +8,8 @@ Each secret is stored two to four times, age-encrypted:
   <name>.card.age      when the card recipients file has a recipient: to the curve25519 key the Ledger OpenPGP app
                        derives from the seed (age-plugin-openpgp-card), decrypted on the device after a confirm
   <name>.browser.age   when the browser recipients file has a recipient: to the browser key, an X25519 key that
-                       exists only wrapped, as browser-key.passkey-<label>.age, by a YubiKey's WebAuthn PRF; the
+                       exists only wrapped, as browser-key.passkey-<label>.age, by a YubiKey's WebAuthn PRF (one
+                       browser key per domain the page is served from, every one a recipient); the
                        page `myosotis-kit web` writes decrypts it with one touch (myosotis/_web.py)
 Plaintext is padded to 256 bytes (8192 with --stdin) so the ciphertexts do not reveal the secret's length.
 Secrets are read from the terminal without echo, or from a pipe with --stdin; they never go through argv,
@@ -23,7 +24,8 @@ environment or disk.
                                          an encrypted bundle of a git repository (docs and tools), if configured
   myosotis-kit migrate-ledger         re-encrypt the passphrase-based Ledger files to the device-held key
   myosotis-kit add-card-route         add the card file of every entry that lacks one (read via the YubiKey)
-  myosotis-kit add-browser-route      add the browser file of every entry that lacks one (read via the YubiKey)
+  myosotis-kit add-browser-route      add the browser file of every entry that lacks one (read via the YubiKey);
+                                         --all: every entry, after a browser recipient was added
   myosotis-kit web DIR                write the browser recovery page and the kit files it reads into DIR
   myosotis-kit hints --route R        show the hints (a word per secret), only with the Ledger or a YubiKey
   myosotis-kit hint NAME --route R    set (or, empty, remove) the hint of NAME; rewrites the hints entry
@@ -37,8 +39,8 @@ Settings: an environment variable, else the [kit] table of the config file ($MYO
   ledger_identity    $RECOVERY_KIT_LEDGER_IDENTITY     ~/.config/myosotis/ledger-identity
   card_recipients    $RECOVERY_KIT_CARD_RECIPIENTS     ~/.config/myosotis/card-recipients.txt
   browser_recipients $RECOVERY_KIT_BROWSER_RECIPIENTS  ~/.config/myosotis/browser-recipients.txt
-  browser_keys       $RECOVERY_KIT_BROWSER_KEYS        ~/.config/myosotis/browser-keys.txt (`label identity` per
-                                                       enrolled YubiKey, identity AGE-PLUGIN-FIDO2PRF-1...)
+  browser_keys       $RECOVERY_KIT_BROWSER_KEYS        ~/.config/myosotis/browser-keys.txt (`label rp_id identity`
+                                                       per enrolled YubiKey, identity AGE-PLUGIN-FIDO2PRF-1...)
   rp_id              $RECOVERY_KIT_RP_ID               none: the domain the browser page is served from
   passphrase_entry   $RECOVERY_KIT_PASSPHRASE_ENTRY    none: the password manager entry that types the kit
                                                        passphrase, named in every passphrase prompt
@@ -296,11 +298,12 @@ def cmd_migrate_ledger() -> int:
     return 0
 
 
-def add_route(route: str, recipients: Path) -> int:
-    """Encrypt to `recipients` every entry that has no `route` file yet, reading it through the YubiKey
-    route; the other routes' files are left as they are. Silent when there is nothing to add."""
+def add_route(route: str, recipients: Path, every: bool = False) -> int:
+    """Encrypt to `recipients` every entry that has no `route` file yet (with `every`, every entry: after
+    a recipient was added), reading it through the YubiKey route; the other routes' files are left as
+    they are. Silent when there is nothing to add."""
     todo = [f.name.removesuffix(".yubikey.age") for f in sorted(KIT.glob("*.yubikey.age"))]
-    todo = [n for n in todo if not kit_file(n, route).exists()]
+    todo = [n for n in todo if every or not kit_file(n, route).exists()]
     if not todo:
         return 0
     identity = yubikey_identity()
@@ -323,11 +326,11 @@ def cmd_add_card_route() -> int:
     return add_route("card", CARD_RECIPIENTS)
 
 
-def cmd_add_browser_route() -> int:
+def cmd_add_browser_route(every: bool = False) -> int:
     if not browser_route():
         raise SystemExit(f"error: no age1 recipient in {BROWSER_RECIPIENTS}: enrol a YubiKey in the browser page "
                          "first (myosotis-kit web)")
-    return add_route("browser", BROWSER_RECIPIENTS)
+    return add_route("browser", BROWSER_RECIPIENTS, every)
 
 
 def cmd_hints(route: str) -> int:
@@ -558,7 +561,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("sync")
     sub.add_parser("migrate-ledger", help="move legacy passphrase files to the device-held Ledger key")
     sub.add_parser("add-card-route", help="add the card file of every entry that lacks one")
-    sub.add_parser("add-browser-route", help="add the browser file of every entry that lacks one")
+    ab = sub.add_parser("add-browser-route", help="add the browser file of every entry that lacks one")
+    ab.add_argument("--all", action="store_true", help="re-encrypt every entry (after adding a browser recipient)")
     w = sub.add_parser("web", help="write the browser recovery page and the kit files it reads")
     w.add_argument("dest", type=Path)
     hs = sub.add_parser("hints", help="show every hint (needs the Ledger or a YubiKey)")
@@ -572,7 +576,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "add-card-route":
         return cmd_add_card_route()
     if a.cmd == "add-browser-route":
-        return cmd_add_browser_route()
+        return cmd_add_browser_route(a.all)
     if a.cmd == "web":
         from myosotis import _web
 

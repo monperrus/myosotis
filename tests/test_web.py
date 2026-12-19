@@ -175,9 +175,11 @@ def test_ledger_and_yubikey_routes_end_to_end(chrome: Any, kitdir: Path, server:
     dl.value.save_as(kitdir / dl.value.suggested_filename)
     page.wait_for_function("document.getElementById('enrol-out').textContent.startsWith('Done')")
     out = page.inner_text("#enrol-out").splitlines()
-    identity_line = next(x for x in out if x.startswith("test AGE-PLUGIN-FIDO2PRF-1"))
+    identity_line = next(x for x in out if x.startswith("test localhost AGE-PLUGIN-FIDO2PRF-1"))
     recipient = next(x for x in out if x.startswith("age1"))
-    kit.BROWSER_KEYS.write_text(identity_line + "\n")
+    # a key enrolled on another domain is listed too: its button stays disabled here
+    kit.BROWSER_KEYS.write_text(identity_line + "\nelsewhere other.example AGE-PLUGIN-FIDO2PRF-1QQQQ\n")
+    (kitdir / "browser-key.passkey-elsewhere.age").write_bytes(b"wrapped elsewhere")
     kit.BROWSER_RECIPIENTS.write_text(recipient + "\n")
 
     # the native side adds the browser route with plain age, no YubiKey needed
@@ -194,5 +196,16 @@ def test_ledger_and_yubikey_routes_end_to_end(chrome: Any, kitdir: Path, server:
     page.click("#reveal")
     page.wait_for_selector("#revealed:not([hidden])")
     assert page.inner_text("#secret") == SECRETS["token"]
+    assert page.is_disabled("button[data-label=elsewhere]")
+
+    # a second key on the same domain wraps the same browser key: no new recipient
+    page.click("#enrol summary")
+    page.fill("#enrol-label", "second")
+    with page.expect_download() as dl2:
+        page.click("#enrol-start")
+    page.wait_for_function("document.getElementById('enrol-out').textContent.startsWith('Done')")
+    out2 = page.inner_text("#enrol-out")
+    assert "second localhost AGE-PLUGIN-FIDO2PRF-1" in out2 and "age1" not in out2
+    assert dl2.value.suggested_filename == "browser-key.passkey-second.age"
     assert all(r.startswith((url, "data:", "blob:")) for r in requests if r != "about:blank")
     context.close()

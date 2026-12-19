@@ -305,6 +305,18 @@ def test_browser_route_is_added_by_add_and_by_add_browser_route(env: dict[str, s
     again = subprocess.run([sys.executable, *KIT, "add-browser-route"], env=env, capture_output=True, text=True,
                            check=True)
     assert again.stdout == ""
+    # a second browser key (another domain): --all re-encrypts every entry to both
+    bkey2 = tmp_path / "browser-key-2.txt"
+    subprocess.run(["age-keygen", "-o", str(bkey2)], check=True, capture_output=True)
+    brcp.write_text(brcp.read_text() + subprocess.run(["age-keygen", "-y", str(bkey2)], check=True,
+                                                      capture_output=True, text=True).stdout)
+    out = subprocess.run([sys.executable, *KIT, "add-browser-route", "--all"], env=env, capture_output=True,
+                         text=True, check=False)
+    assert out.returncode == 0 and out.stdout == "2 entries got a browser route\n", out.stderr
+    for key in (bkey, bkey2):
+        raw = subprocess.run(["age", "-d", "-i", str(key), str(kit / "legacy.browser.age")], check=True,
+                             capture_output=True).stdout
+        assert raw.rstrip(b"\0").decode() == "old secret"
 
 
 def test_add_browser_route_needs_a_recipient(env: dict[str, str]) -> None:

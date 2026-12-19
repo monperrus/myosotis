@@ -41,22 +41,19 @@ def csp_hash(text: str) -> str:
 
 
 def browser_keys(path: Path | None = None) -> list[dict[str, str]]:
-    """`label identity` lines of the browser keys file, in file order."""
+    """`label rp_id identity` lines of the browser keys file, in file order (a passkey belongs to one
+    domain, its RP ID); a `label identity` line is for the rp_id setting."""
     path = path or kit.BROWSER_KEYS
     if not path.exists():
         return []
     out = []
     for line in path.read_text().splitlines():
         parts = line.split()
-        if len(parts) == 2 and not line.startswith("#"):
-            out.append({"label": kit.check_name(parts[0]), "identity": parts[1]})
+        if line.startswith("#") or len(parts) not in (2, 3):
+            continue
+        rp_id = parts[1] if len(parts) == 3 else RP_ID
+        out.append({"label": kit.check_name(parts[0]), "rpId": rp_id, "identity": parts[-1]})
     return out
-
-
-def first_recipient(path: Path) -> str | None:
-    if not path.exists():
-        return None
-    return next((x.strip() for x in path.read_text().splitlines() if x.startswith("age1")), None)
 
 
 def kit_files(base: Path | None = None) -> dict[str, Path]:
@@ -89,8 +86,7 @@ def site_config(files: dict[str, Path], model: dict[str, Any] | None) -> dict[st
     return {
         "rpId": RP_ID,
         "ledgerEntry": PASSPHRASE_ENTRY,
-        "browserRecipient": first_recipient(kit.BROWSER_RECIPIENTS),
-        "passkeys": [{**k, "rpId": RP_ID} for k in keys],
+        "passkeys": keys,
         "entries": {k: sorted(v) for k, v in sorted(entries.items())},
         "slots": slots,
         "hints": kit.HINTS,
