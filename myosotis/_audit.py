@@ -4,8 +4,9 @@ Checks, from metadata only (never reads a secret):
   freshness   every store has a backup file younger than max_backup_age_days
   memory      no more memorized secrets than memory_slots (brain and muscle memory are scarce), and each
               one practiced daily or weekly ("practice", or "rare_accepted" with the reason): a secret
-              typed only in rare backup or recovery processes is forgotten; "shares_slot" marks one
-              with the same value as another (which one is never written down: kit hints)
+              typed only in rare backup or recovery processes is forgotten; "slot": "<node>" marks one
+              with the same value as that memorized node (one slot, two uses; myosotis-slots);
+              "shares_slot": true is the older form that does not say which
   derivation  no password is a master other passwords are derived from ("derives")
   model       no node of kind "unknown" is left in the graph; every device and paper has a location
   loss        losing any one memorized secret, device or paper, or every device and paper kept at one
@@ -288,7 +289,11 @@ def audit(model: dict, now: dt.datetime, cache: dict[str, str]) -> dict:
             failures.append(f"freshness: {s} newest backup {t:%Y-%m-%d} is {(now - t).days} days old (max {max_age.days})")
 
     brain = sorted(r for r in roots if nodes[r]["kind"] == "memorized")
-    slots = [r for r in brain if not nodes[r].get("shares_slot")]  # same value as another brain secret
+    slots = [r for r in brain if not nodes[r].get("shares_slot") and not nodes[r].get("slot")]
+    for r in brain:
+        target = nodes[r].get("slot")
+        if target and nodes.get(target, {}).get("kind") != "memorized":
+            failures.append(f"memory: {r} shares the slot of {target}, which is not a memorized secret")
     if "memory_slots" in model and len(slots) > model["memory_slots"]:
         failures.append(f"memory: {len(slots)} memorized secrets for {model['memory_slots']} slots: {', '.join(slots)}")
     for r in brain:

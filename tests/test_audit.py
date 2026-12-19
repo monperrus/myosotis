@@ -229,6 +229,15 @@ def test_memory_budget(tmp_path: Path) -> None:
     assert "memory: 2 memorized secrets for 1 slots: pw, pw2" in run(m)["failures"]
 
 
+def test_a_named_slot_is_one_slot_and_must_name_a_memorized_secret(tmp_path: Path) -> None:
+    m = model(tmp_path, pw2={"kind": "memorized", "practice": "weekly", "slot": "pw"})
+    m["nodes"]["pw"].update(practice="daily")
+    m["memory_slots"] = 1
+    assert not any(f.startswith("memory") for f in run(m)["failures"])
+    m["nodes"]["pw2"]["slot"] = "nope"
+    assert "memory: pw2 shares the slot of nope, which is not a memorized secret" in run(m)["failures"]
+
+
 def test_rarely_practiced_brain_secret_fails(tmp_path: Path) -> None:
     m = model(tmp_path)
     m["nodes"]["pw"].update(practice="daily", hint="h")
