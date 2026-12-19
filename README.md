@@ -91,6 +91,7 @@ dir = "~/.local/share/myosotis/kit"
 recipients = "~/.config/myosotis/age-recipients"     # age-plugin-yubikey recipients
 identity = "~/.config/myosotis/age-identity"         # their identity stubs
 card_recipients = "card-recipients.txt"              # OpenPGP card (e.g. Ledger) recipient
+passphrase_entry = "kit"                             # the password manager entry that types the passphrase
 drive_mount = "/media/me/backup"
 drive_dir = "/media/me/backup/recovery-kit"
 remotes = {offsite1 = "server1:recovery-kit/", offsite2 = "server2:recovery-kit/"}

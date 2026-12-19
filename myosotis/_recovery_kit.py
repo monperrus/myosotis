@@ -31,6 +31,8 @@ Settings: an environment variable, else the [kit] table of the config file ($MYO
   ledger_recipients  $RECOVERY_KIT_LEDGER_RECIPIENTS   ~/.config/myosotis/ledger-recipients.txt
   ledger_identity    $RECOVERY_KIT_LEDGER_IDENTITY     ~/.config/myosotis/ledger-identity
   card_recipients    $RECOVERY_KIT_CARD_RECIPIENTS     ~/.config/myosotis/card-recipients.txt
+  passphrase_entry   $RECOVERY_KIT_PASSPHRASE_ENTRY    none: the password manager entry that types the kit
+                                                       passphrase, named in every passphrase prompt
   drive_mount        -                                 none: a removable drive's mount point
   drive_dir          $RECOVERY_KIT_DRIVE_DIR           none: where on the drive the kit is copied
   remotes            $RECOVERY_KIT_REMOTES             none: {name = "rsync destination"} (env: "name=dest ...")
@@ -143,10 +145,17 @@ def ledger_device_route() -> bool:
         line.startswith("age1") for line in LEDGER_RECIPIENTS.read_text().splitlines())
 
 
+def passphrase_prompt(times: str = "") -> str:
+    """The prompt before age asks for the kit passphrase, naming the password manager entry if set."""
+    entry = str(_config.value("kit", "passphrase_entry", "RECOVERY_KIT_PASSPHRASE_ENTRY", "") or "")
+    which = f"its entry '{entry}'" if entry else "it"
+    return f"kit passphrase: let the hardware password manager type {which}{times}"
+
+
 def encrypt_ledger(data: bytes) -> bytes:
     if ledger_device_route():
         return age(["-e", "-R", str(LEDGER_RECIPIENTS)], data)
-    print("kit passphrase: let the hardware password manager type it, twice", file=sys.stderr)
+    print(passphrase_prompt(", twice"), file=sys.stderr)
     return age(["-e", "-p"], data)
 
 
@@ -370,7 +379,7 @@ def decrypt(name: str, route: str, base: Path = KIT) -> str:
     if not f.exists():
         raise SystemExit(f"error: {f} does not exist")
     if route == "ledger" and is_scrypt(f):
-        print("passphrase: let the hardware password manager type it", file=sys.stderr)
+        print(passphrase_prompt(), file=sys.stderr)
         return unpad(age(["-d", str(f)], b""))
     if route == "ledger":
         print("Ledger: unlock it, open the 'age' app, confirm on its screen", file=sys.stderr)

@@ -263,3 +263,11 @@ def test_card_stub_comes_from_the_plugged_card() -> None:
            "AGE-PLUGIN-OPENPGP-CARD-1EXAMPLESTUB\n\n")
     assert recovery_kit.card_stubs(out) == "AGE-PLUGIN-OPENPGP-CARD-1EXAMPLESTUB\n"
     assert recovery_kit.card_stubs("# Card ident x\n") == ""
+
+
+def test_passphrase_prompt_names_the_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    from myosotis import _recovery_kit as k
+    monkeypatch.setenv("RECOVERY_KIT_PASSPHRASE_ENTRY", "")
+    assert k.passphrase_prompt(", twice") == "kit passphrase: let the hardware password manager type it, twice"
+    monkeypatch.setenv("RECOVERY_KIT_PASSPHRASE_ENTRY", "dummy-entry")
+    assert k.passphrase_prompt() == "kit passphrase: let the hardware password manager type its entry 'dummy-entry'"
