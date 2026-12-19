@@ -30,7 +30,6 @@ anywhere, and closing the tab forgets it all.</p>
 <button id="unlock-ledger">Unlock with the Ledger</button>
 </div>
 </div>
-<div class="route" id="yubikeys"></div>
 <p class="note" id="unlock-status" role="status"></p>
 </section>
 
@@ -57,19 +56,6 @@ anywhere, and closing the tab forgets it all.</p>
 </div>
 </section>
 
-<details id="enrol">
-<summary>Enrol a YubiKey for this page</summary>
-<p>Creates a WebAuthn credential on the YubiKey (its FIDO2 PIN and a touch), then wraps the page's
-browser key under it. Needs this page served from <code id="rp-id"></code>.</p>
-<div class="row">
-<label for="enrol-label">Name of the key</label>
-<input id="enrol-label" placeholder="with-me" pattern="[a-z0-9][a-z0-9-]*" aria-describedby="enrol-rule">
-<button id="enrol-start">Enrol</button>
-</div>
-<p class="note" id="enrol-rule">Lowercase letters, digits and dashes (e.g. <code>with-me</code>). Works in
-Chrome; Firefox 163 refuses the enrolment (not diagnosed yet).</p>
-<pre id="enrol-out" hidden></pre>
-</details>
 </main>
 <script type="application/json" id="config">{{CONFIG}}</script>
 <script>{{AGE}}</script>

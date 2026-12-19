@@ -60,9 +60,7 @@ def env(tmp_path: Path) -> dict[str, str]:
             "RECOVERY_KIT_STAMPS": str(tmp_path / "stamps"),
             "RECOVERY_KIT_REMOTES": f"alpha={tmp_path}/remote1/ beta={tmp_path}/remote2/",
             "RECOVERY_KIT_REPO": "", "MYOSOTIS_CONFIG": str(tmp_path / "no-config.toml"), "RECOVERY_KIT_LEDGER_RECIPIENTS": str(tmp_path / "no-ledger-recipients"),
-            "RECOVERY_KIT_CARD_RECIPIENTS": str(tmp_path / "no-card-recipients"),
-            "RECOVERY_KIT_BROWSER_RECIPIENTS": str(tmp_path / "no-browser-recipients"),
-            "RECOVERY_KIT_BROWSER_KEYS": str(tmp_path / "no-browser-keys")}
+            "RECOVERY_KIT_CARD_RECIPIENTS": str(tmp_path / "no-card-recipients")}
 
 
 def add(env: dict[str, str], name: str, secret: str) -> int:
@@ -282,47 +280,6 @@ def test_card_route_is_a_third_route_and_add_card_route_fills_it(env: dict[str, 
     listed = subprocess.run([sys.executable, *KIT, "list", "--json"], env=env, capture_output=True, text=True,
                             check=True)
     assert json.loads(listed.stdout)["legacy"]["local"] == ["card", "ledger", "yubikey"]
-
-
-def test_browser_route_is_added_by_add_and_by_add_browser_route(env: dict[str, str], tmp_path: Path) -> None:
-    # a plain age key stands in for the browser key (in real use it exists only wrapped by a passkey)
-    bkey = tmp_path / "browser-key.txt"
-    subprocess.run(["age-keygen", "-o", str(bkey)], check=True, capture_output=True)
-    brcp = tmp_path / "browser-recipients.txt"
-    brcp.write_text(subprocess.run(["age-keygen", "-y", str(bkey)], check=True, capture_output=True, text=True).stdout)
-    assert add(env, "legacy", "old secret") == 0
-    kit = Path(env["RECOVERY_KIT_DIR"])
-    assert not (kit / "legacy.browser.age").exists()
-    env = {**env, "RECOVERY_KIT_BROWSER_RECIPIENTS": str(brcp)}
-    assert add(env, "fresh", "new secret") == 0
-    out = subprocess.run([sys.executable, *KIT, "add-browser-route"], env=env, capture_output=True, text=True,
-                         check=False)
-    assert out.returncode == 0 and out.stdout == "1 entries got a browser route\n", out.stderr
-    for name, secret in (("legacy", "old secret"), ("fresh", "new secret")):
-        raw = subprocess.run(["age", "-d", "-i", str(bkey), str(kit / f"{name}.browser.age")], check=True,
-                             capture_output=True).stdout
-        assert raw.rstrip(b"\0").decode() == secret and len(raw) == 256
-    again = subprocess.run([sys.executable, *KIT, "add-browser-route"], env=env, capture_output=True, text=True,
-                           check=True)
-    assert again.stdout == ""
-    # a second browser key (another domain): --all re-encrypts every entry to both
-    bkey2 = tmp_path / "browser-key-2.txt"
-    subprocess.run(["age-keygen", "-o", str(bkey2)], check=True, capture_output=True)
-    brcp.write_text(brcp.read_text() + subprocess.run(["age-keygen", "-y", str(bkey2)], check=True,
-                                                      capture_output=True, text=True).stdout)
-    out = subprocess.run([sys.executable, *KIT, "add-browser-route", "--all"], env=env, capture_output=True,
-                         text=True, check=False)
-    assert out.returncode == 0 and out.stdout == "2 entries got a browser route\n", out.stderr
-    for key in (bkey, bkey2):
-        raw = subprocess.run(["age", "-d", "-i", str(key), str(kit / "legacy.browser.age")], check=True,
-                             capture_output=True).stdout
-        assert raw.rstrip(b"\0").decode() == "old secret"
-
-
-def test_add_browser_route_needs_a_recipient(env: dict[str, str]) -> None:
-    out = subprocess.run([sys.executable, *KIT, "add-browser-route"], env=env, capture_output=True, text=True,
-                         check=False)
-    assert out.returncode == 1 and "enrol a YubiKey in the browser page" in out.stderr
 
 
 def test_card_stub_comes_from_the_plugged_card() -> None:

@@ -117,10 +117,10 @@ def test_cli_status_runs(model_env: dict[str, str]) -> None:
     assert out.returncode == 1 and json.loads(out.stdout)["card-pin"]["uses"] == ["bank card", "hardware token", "token-pin"]
 
 
-def test_record_takes_a_browser_result_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_record_takes_a_result_line_of_the_browser_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(_slots, "STATE", tmp_path / "slots.json")
     model = {"nodes": {"card-pin": {"kind": "memorized"}, "token-pin": {"kind": "memorized"}}}
-    line = "myosotis-slots-result 1 2026-12-18 browser:with-me card-pin=match token-pin=mismatch\n"
+    line = "myosotis-slots-result 1 2026-12-18 ledger card-pin=match token-pin=mismatch\n"
     assert _slots.cmd_record(model, line, "2026-12-19") == 1
     assert json.loads((tmp_path / "slots.json").read_text()) == {
         "card-pin": {"date": "2026-12-18", "result": "match"},

@@ -1,9 +1,7 @@
 """The browser recovery page: the vendored age bundle, the generated site, and the page itself in Chrome.
 
 The end-to-end test serves a dummy kit on http://localhost, unlocks it with a passphrase, tests two
-slots (one right, one wrong), enrols a WebAuthn virtual authenticator with PRF, adds the browser route
-natively with age, then unlocks with the "YubiKey" and reveals an entry. It is skipped without
-Playwright or Google Chrome.
+slots (one right, one wrong) and reveals an entry. It is skipped without Playwright or Google Chrome.
 """
 from __future__ import annotations
 
@@ -12,7 +10,6 @@ import functools
 import hashlib
 import http.server
 import json
-import subprocess
 import threading
 from pathlib import Path
 from typing import Any
@@ -50,9 +47,6 @@ def kitdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     d = tmp_path / "kit"
     d.mkdir()
     monkeypatch.setattr(kit, "KIT", d)
-    monkeypatch.setattr(kit, "BROWSER_KEYS", tmp_path / "browser-keys.txt")
-    monkeypatch.setattr(kit, "BROWSER_RECIPIENTS", tmp_path / "browser-recipients.txt")
-    monkeypatch.setattr(_web, "RP_ID", "localhost")
     return d
 
 
@@ -65,6 +59,8 @@ def test_site_holds_no_cue_and_no_secret_and_is_stable(kitdir: Path, tmp_path: P
         fake_scrypt(kitdir / f"{name}.ledger.age")
         (kitdir / f"{name}.yubikey.age").write_text("not for the browser")
     fake_scrypt(kitdir / "old.ledger.age")
+    (kitdir / "old.browser.age").write_text("a file of the removed WebAuthn route")
+    (kitdir / "browser-key.passkey-with-me.age").write_text("a wrapped key of the removed WebAuthn route")
     site = tmp_path / "site"
     assert _web.write_site(site, MODEL) > 0
     html = (site / "index.html").read_text()
@@ -132,9 +128,9 @@ def server(tmp_path: Path) -> Any:
     httpd.shutdown()
 
 
-def test_ledger_and_yubikey_routes_end_to_end(chrome: Any, kitdir: Path, server: Any, tmp_path: Path) -> None:
+def test_ledger_route_end_to_end(chrome: Any, kitdir: Path, server: Any, tmp_path: Path) -> None:
     site, url = server
-    context = chrome.new_context(accept_downloads=True)
+    context = chrome.new_context()
     page = context.new_page()
     requests: list[str] = []
     page.on("request", lambda r: requests.append(r.url))
@@ -161,51 +157,11 @@ def test_ledger_and_yubikey_routes_end_to_end(chrome: Any, kitdir: Path, server:
     assert line.split()[3:] == ["ledger", "card-pin=match", "token-pin=mismatch"]
     assert SECRETS["card-pin"] not in page.content()
 
-    # enrol a virtual YubiKey (CTAP2, PRF), as the first key: a new browser key is made
-    cdp = context.new_cdp_session(page)
-    cdp.send("WebAuthn.enable")
-    cdp.send("WebAuthn.addVirtualAuthenticator", {"options": {
-        "protocol": "ctap2", "transport": "usb", "hasResidentKey": True, "hasUserVerification": True,
-        "isUserVerified": True, "automaticPresenceSimulation": True, "hasPrf": True}})
-    page.click("#lock")
-    page.click("#enrol summary")
-    page.fill("#enrol-label", "test")
-    with page.expect_download() as dl:
-        page.click("#enrol-start")
-    dl.value.save_as(kitdir / dl.value.suggested_filename)
-    page.wait_for_function("document.getElementById('enrol-out').textContent.startsWith('Done')")
-    out = page.inner_text("#enrol-out").splitlines()
-    identity_line = next(x for x in out if x.startswith("test localhost AGE-PLUGIN-FIDO2PRF-1"))
-    recipient = next(x for x in out if x.startswith("age1"))
-    # a key enrolled on another domain is listed too: its button stays disabled here
-    kit.BROWSER_KEYS.write_text(identity_line + "\nelsewhere other.example AGE-PLUGIN-FIDO2PRF-1QQQQ\n")
-    (kitdir / "browser-key.passkey-elsewhere.age").write_bytes(b"wrapped elsewhere")
-    kit.BROWSER_RECIPIENTS.write_text(recipient + "\n")
-
-    # the native side adds the browser route with plain age, no YubiKey needed
-    for name, value in SECRETS.items():
-        enc = subprocess.run(["age", "-e", "-r", recipient], input=kit.pad(value, 256), capture_output=True, check=True)
-        (kitdir / f"{name}.browser.age").write_bytes(enc.stdout)
-    _web.write_site(site, MODEL)
-
-    # YubiKey route: one unlock, then an entry is revealed (a new URL: the server's 1 s mtime may say 304)
-    page.goto(url + "?after-enrol")
-    page.click("button[data-label=test]")
-    page.wait_for_selector("#work:not([hidden])")
+    # an entry is revealed on demand
     page.select_option("#entry", "token")
     page.click("#reveal")
     page.wait_for_selector("#revealed:not([hidden])")
     assert page.inner_text("#secret") == SECRETS["token"]
-    assert page.is_disabled("button[data-label=elsewhere]")
-
-    # a second key on the same domain wraps the same browser key: no new recipient
-    page.click("#enrol summary")
-    page.fill("#enrol-label", "Second ")  # normalised to "second"
-    with page.expect_download() as dl2:
-        page.click("#enrol-start")
-    page.wait_for_function("document.getElementById('enrol-out').textContent.startsWith('Done')")
-    out2 = page.inner_text("#enrol-out")
-    assert "second localhost AGE-PLUGIN-FIDO2PRF-1" in out2 and "age1" not in out2
-    assert dl2.value.suggested_filename == "browser-key.passkey-second.age"
+    assert not page.query_selector("#enrol") and "webauthn" not in (WEB / "app.js").read_text().lower()
     assert all(r.startswith((url, "data:", "blob:")) for r in requests if r != "about:blank")
     context.close()

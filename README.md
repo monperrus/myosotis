@@ -98,32 +98,25 @@ Natural use counts as practice: a slot that is neither tested nor used within it
 ## The browser page
 
 `myosotis-kit web DIR` writes a recovery page that needs nothing installed: `DIR/index.html` and the
-kit files it reads in `DIR/kit/`. Serve DIR from a domain you own (setting `rp_id`) or open it from a
-disk. In the page you unlock the kit, test every brain slot (its uses and cue shown, the answer compared,
+kit files it reads in `DIR/kit/`. Serve DIR from a web server or open it from a disk. In the page the
+kit passphrase, typed by the hardware password manager (the Ledger), opens the scrypt
+`<name>.ledger.age` files; you then test every brain slot (its uses and cue shown, the answer compared,
 never shown; the page then prints a line for `myosotis-slots record`) or show one entry.
 
-- **Ledger:** the kit passphrase, typed by the hardware password manager, opens the scrypt
-  `<name>.ledger.age` files. Works from a disk too.
-- **YubiKey:** WebAuthn PRF. The page makes one browser key (X25519), wraps it under each enrolled
-  YubiKey (`browser-key.passkey-<label>.age`, FIDO2 PIN and a touch) and shows its recipient; the kit
-  then encrypts every entry to it natively (`<name>.browser.age`, `myosotis-kit add-browser-route`), so
-  one touch opens them all. Needs the page served from `rp_id`: a passkey belongs to one domain, so
-  each domain the page is served from has its own browser key, and every entry is encrypted to all of
-  them (`add-browser-route --all` after adding one).
-
 ```bash
-myosotis-kit web site/              # then serve site/ from rp_id, e.g. rsync it to your web server
-# in the page: "Enrol a YubiKey", then put the downloaded file in the kit and the lines it shows in
-# browser_keys (`label rp_id identity`) and, for a domain's first key, browser_recipients
-myosotis-kit add-browser-route --all && myosotis-kit web site/
+myosotis-kit web site/              # then serve site/, e.g. rsync it to your web server
 ```
 
 The age implementation is [typage](https://github.com/FiloSottile/typage), vendored as one file
 (`myosotis/_web/age.bundle.js`, rebuilt by `webbuild/build.sh`, its hash checked by a test) and inlined
 with the app; the page's Content-Security-Policy allows those two scripts by hash and no request but to
 its own origin. The page holds slot and entry names and where each slot is typed; no cue and no secret.
-Unlike the native routes, both browser routes put a key in the page's memory (the passphrase, or the
-PRF-derived key and the browser key), never a device's own key.
+Unlike the native routes, the page holds a key in its memory (the passphrase), never a device's own key.
+
+There is no YubiKey route in the page. A WebAuthn PRF route (the YubiKey's FIDO2 PIN and a touch
+unwrapping a browser key) was built and removed: enrolment per domain, a wrapped key file and its lines
+to carry back by hand, and Firefox failing to create the credential made it worse than typing the
+Ledger passphrase (`dec5442:myosotis/_web/app.js` has it).
 
 ## Configuration
 
@@ -140,9 +133,6 @@ dir = "~/.local/share/myosotis/kit"
 recipients = "~/.config/myosotis/age-recipients"     # age-plugin-yubikey recipients
 identity = "~/.config/myosotis/age-identity"         # their identity stubs
 card_recipients = "card-recipients.txt"              # OpenPGP card (e.g. Ledger) recipient
-browser_recipients = "browser-recipients.txt"        # the browser key's recipient (from the page)
-browser_keys = "browser-keys.txt"                    # `label rp_id identity` per YubiKey enrolled in the page
-rp_id = "example.org"                                # the domain the browser page is served from
 passphrase_entry = "kit"                             # the password manager entry that types the passphrase
 drive_mount = "/media/me/backup"
 drive_dir = "/media/me/backup/recovery-kit"
